@@ -25,19 +25,20 @@ from .debug import photo_color
 from .imageio import downscale
 from .model import DateStamp, Issue, Link, Page, Photo, Point
 
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = "claude-opus-5-6"
 # Models offered on the start page: (id, label, note). Prices per million input/output tokens.
 MODELS = [
-    ("claude-opus-5-5", "Claude Opus 5.5", "default: reads handwriting well ($4 / $20)"),
+    ("claude-opus-5-6", "Claude Opus 5.6", "default: reads handwriting well ($4 / $20)"),
+    ("claude-opus-5-5", "Claude Opus 5.5", "previous Opus, same price ($4 / $20)"),
     ("claude-sonnet-5-5", "Claude Sonnet 5.5", "half the price of Opus ($2 / $10)"),
     ("claude-haiku-5-5", "Claude Haiku 5.5", "cheapest, may misread hard handwriting ($0.10 / $0.50)"),
     ("claude-fable-5-2", "Claude Fable 5.2", "most capable, twice the price of Opus ($8 / $40)"),
 ]
 # Models with a server-side refusal fallback (`fallbacks="default"`); Haiku has none.
-FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5",
+FALLBACK_MODELS = {"claude-opus-5-6", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5",
                    "claude-fable-5-2", "claude-fable-5-1"}
 # Effort levels offered on the start page (`output_config.effort`). None = the model's default
-# (medium on Opus 5.5 and Haiku 5.5, high on Sonnet 5.5 and Fable). Lower effort means less
+# (medium on Opus and Haiku 5.5, high on Sonnet 5.5 and Fable). Lower effort means less
 # thinking, which is most of the output tokens and so most of the cost.
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 ISSUE_KINDS = ("missed_caption", "missed_photo", "merged_photos", "bad_frame", "other")
@@ -444,6 +445,7 @@ class Request:
 
 def parse_message(page_id: str, msg) -> dict | None:
     """The JSON answer from a Messages API response, or None (with a warning)."""
+    # Also "schema_enforcement_failed" (Opus 5.6): an HTTP 200 whose JSON does not match the schema.
     if msg.stop_reason != "end_turn":
         details = getattr(msg, "stop_details", None)
         _warn(page_id, f"stopped with {msg.stop_reason}"

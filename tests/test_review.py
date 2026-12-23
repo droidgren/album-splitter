@@ -490,8 +490,8 @@ def test_model_setting_is_saved_per_project_and_used(tmp_path: Path, env, monkey
     client, work, scans = env
     client.post("/api/project", json={"work_dir": str(work), "input_dir": str(scans)})
     info = client.get("/api/project").json()
-    assert info["llm_model"] == "claude-opus-5-5"
-    assert {m["id"] for m in info["llm_models"]} >= {"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}
+    assert info["llm_model"] == "claude-opus-5-6"
+    assert {m["id"] for m in info["llm_models"]} >= {"claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}
     r = client.post("/api/settings", json={"llm_model": "claude-sonnet-5-5"})
     assert r.status_code == 200 and r.json()["llm_model"] == "claude-sonnet-5-5"
     assert json.loads((work / "workdir.json").read_text(encoding="utf-8"))["llm_model"] == "claude-sonnet-5-5"
@@ -511,12 +511,22 @@ def test_haiku_is_called_without_refusal_fallback():
     def create(**kw):
         sent.append(kw)
         return NS(stop_reason="end_turn", content=[NS(type="text", text='{"texts": [], "issues": []}')])
-    for model, has_fallback in (("claude-haiku-5-5", False), ("claude-opus-5-5", True)):
+    for model, has_fallback in (("claude-haiku-5-5", False), ("claude-opus-5-5", True),
+                                ("claude-opus-5-6", True)):
         llm = LlmLinker.__new__(LlmLinker)
         llm.model, llm.effort, llm._anthropic = model, None, NS(APIStatusError=OSError, APIConnectionError=OSError)
         llm.client = NS(beta=NS(messages=NS(create=create)))
         assert llm._call("p", [{"type": "text", "text": "x"}]) == {"texts": [], "issues": []}
         assert ("fallbacks" in sent[-1]) == has_fallback and sent[-1]["model"] == model
+
+
+def test_answer_that_breaks_the_schema_is_discarded():
+    from types import SimpleNamespace as NS
+
+    from albumsplit.llm import parse_message
+    text = NS(type="text", text='{"texts": [], "issues": []}')
+    assert parse_message("p", NS(stop_reason="end_turn", content=[text])) is not None
+    assert parse_message("p", NS(stop_reason="schema_enforcement_failed", content=[text])) is None
 
 
 def test_batch_detect_then_collect(tmp_path: Path, monkeypatch):
@@ -559,7 +569,7 @@ def test_cancelled_batch_detect_still_submits_queued_pages(tmp_path: Path, monke
     client, work = _two_scan_project(tmp_path)
     import albumsplit.llm as llm_mod
     from albumsplit.review.jobs import DetectJob
-    job = DetectJob(input_dir=tmp_path / "scans", work_dir=work, llm=llm_mod.LlmLinker("claude-opus-5-5"),
+    job = DetectJob(input_dir=tmp_path / "scans", work_dir=work, llm=llm_mod.LlmLinker("claude-opus-5-6"),
                     batch=True)
     orig = job._detect_all
 
