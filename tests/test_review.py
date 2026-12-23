@@ -491,7 +491,8 @@ def test_model_setting_is_saved_per_project_and_used(tmp_path: Path, env, monkey
     client.post("/api/project", json={"work_dir": str(work), "input_dir": str(scans)})
     info = client.get("/api/project").json()
     assert info["llm_model"] == "claude-opus-5-6"
-    assert {m["id"] for m in info["llm_models"]} >= {"claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}
+    assert {m["id"] for m in info["llm_models"]} >= {"claude-opus-5-6", "claude-opus-5-5",
+                                                    "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5"}
     r = client.post("/api/settings", json={"llm_model": "claude-sonnet-5-5"})
     assert r.status_code == 200 and r.json()["llm_model"] == "claude-sonnet-5-5"
     assert json.loads((work / "workdir.json").read_text(encoding="utf-8"))["llm_model"] == "claude-sonnet-5-5"
@@ -512,7 +513,7 @@ def test_haiku_is_called_without_refusal_fallback():
         sent.append(kw)
         return NS(stop_reason="end_turn", content=[NS(type="text", text='{"texts": [], "issues": []}')])
     for model, has_fallback in (("claude-haiku-5-5", False), ("claude-opus-5-5", True),
-                                ("claude-opus-5-6", True)):
+                                ("claude-opus-5-6", True), ("claude-sonnet-5-6", True)):
         llm = LlmLinker.__new__(LlmLinker)
         llm.model, llm.effort, llm._anthropic = model, None, NS(APIStatusError=OSError, APIConnectionError=OSError)
         llm.client = NS(beta=NS(messages=NS(create=create)))
